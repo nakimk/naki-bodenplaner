@@ -204,12 +204,14 @@ input[type=range]{width:100%;accent-color:var(--accent-2)}
   <div class="field"><div class="lab">Helligkeit <output id="brOut">0</output></div><input type="range" id="bright" min="-30" max="30" value="0"></div>
   <div class="field"><label class="lab"><span>Dielengrösse</span><span id="scv">100 %</span></label><input type="range" id="sc" min="40" max="200" value="100"></div>
   <div class="field"><label class="lab" style="align-items:center;cursor:pointer"><span>Boden automatisch erkennen<br><small style="font-weight:400;color:var(--muted)">Möbel und Teppiche bleiben sichtbar</small></span><input type="checkbox" id="autoDet" checked style="width:22px;height:22px;accent-color:var(--accent-2)"></label></div>
+  <button class="btn sec" id="btnQty" type="button" style="width:100%;margin-bottom:10px">📐 Menge &amp; Sockelleisten berechnen</button>
   <p class="note">Tipp: Mit «⌖ Fläche» passt du die Perspektive an – die vier Punkte auf Ecken bzw. Fugenlinien des Bodens ziehen.</p>
   <div class="acts"><button class="btn pri" data-close>Fertig</button></div>
 </div></div>
 
 <div class="modal" id="mSaved"><div class="panel">
   <div class="grab"></div><h3>Meine Böden</h3>
+  <button class="btn sec hidden" id="btnCmp" type="button" style="width:100%;margin-bottom:12px">◫ Böden vergleichen</button>
   <div class="saved" id="savedList"></div>
   <p class="note" style="margin-top:14px">Beratung &amp; Verlegung: Naki GmbH, Muttenz · <a href="https://nakigmbh.ch" target="_blank" rel="noopener" style="color:var(--accent)">nakigmbh.ch</a></p>
 </div></div>
@@ -248,6 +250,26 @@ input[type=range]{width:100%;accent-color:var(--accent-2)}
   <p class="note">Bild gedrückt halten → «Bild speichern» und dann teilen.</p>
   <div class="summary" id="shareText"></div>
   <div class="acts"><button class="btn pri" id="copyShare">Text kopieren</button></div>
+</div></div>
+
+<div class="modal" id="mQty"><div class="panel">
+  <div class="grab"></div><h3>Menge berechnen</h3>
+  <div class="dims"><div><label>Fläche (m²)</label><input class="inp" type="number" id="qArea" step="0.1" min="1"></div>
+  <div><label>Inhalt pro Paket (m²)</label><input class="inp" type="number" id="qPack" step="0.01" min="0.1" value="2.2"></div></div>
+  <div class="field"><div class="lab">Verlegeart (Verschnitt)</div><div class="dir" id="qPat"><button data-v="7" class="on">Gerade 7 %</button><button data-v="12">Diagonal 12 %</button><button data-v="15">Fischgrat 15 %</button></div></div>
+  <div class="dims"><div><label>Umfang Raum (m)</label><input class="inp" type="number" id="qPer" step="0.1" min="0"></div>
+  <div><label>Anzahl Türen</label><input class="inp" type="number" id="qDoors" step="1" min="0" value="1"></div></div>
+  <div class="summary" id="qOut" style="white-space:pre-line"></div>
+  <p class="note">Richtwerte. Den genauen Bedarf und das Paketmass prüfen wir bei der Offerte bzw. beim Ausmessen vor Ort.</p>
+  <div class="acts"><button class="btn sec" data-close>Schliessen</button><button class="btn pri" id="qOffer">Offerte mit dieser Menge</button></div>
+</div></div>
+
+<div class="modal" id="mCmp"><div class="panel">
+  <div class="grab"></div><h3>Böden vergleichen</h3>
+  <p class="note" style="margin-top:-6px">Tippe bis zu 3 gemerkte Böden an.</p>
+  <div id="cmpPick" class="chips" style="flex-wrap:wrap;padding:0 0 10px"></div>
+  <div id="cmpGrid" style="display:grid;gap:10px"></div>
+  <div class="acts"><button class="btn pri" data-close>Schliessen</button></div>
 </div></div>
 
 <div class="toast" id="toast"></div>
@@ -947,7 +969,7 @@ function prodById(id){return CATALOG.find(p=>p.id===id)||CATALOG[0]}
 $('#btnMine').onclick=()=>{renderSaved();openModal('#mSaved')};
 $('#btnMineStart').onclick=()=>{renderSaved();openModal('#mSaved')};
 function renderSaved(){
-  const list=getSaved(),el=$('#savedList');el.innerHTML='';
+  const list=getSaved(),el=$('#savedList');el.innerHTML='';$('#btnCmp').classList.toggle('hidden',list.length<2);
   if(!list.length){el.innerHTML='<div class="empty">Noch keine Böden gemerkt.<br>Wähle einen Boden und tippe auf «♡ Merken».</div>';return}
   list.forEach(it=>{const p=prodById(it.product);const box=document.createElement('div');box.className='si';
     box.innerHTML=`<img alt="" src="${it.thumb}"><div class="m"><b>${p.name}</b><small>${p.nr?'Art.-Nr. '+p.nr+' · ':''}${p.line} · ${new Date(it.date).toLocaleDateString('de-CH')}</small></div>
@@ -986,6 +1008,35 @@ $('#reqForm').addEventListener('submit',e=>{
 $('#mailLink').addEventListener('click',e=>{if(RN){e.preventDefault();rnPost({type:'open',url:$('#mailLink').href})}});
 async function copy(t){if(RN){rnPost({type:'copy',text:t});toast('Kopiert');return}try{await navigator.clipboard.writeText(t);toast('Kopiert')}catch(e){toast('Bitte Text markieren und kopieren')}}
 $('#copySum').onclick=()=>copy($('#sumText').textContent);
+
+/* ============ Menge ============ */
+let qPat=7;
+function calcQty(){
+  const A=parseFloat($('#qArea').value)||0,P=parseFloat($('#qPack').value)||0,U=parseFloat($('#qPer').value)||0,T=parseInt($('#qDoors').value)||0;
+  const need=A*(1+qPat/100),packs=P>0?Math.ceil(need/P):0;
+  const sock=Math.max(0,U-T*0.9)*1.05,bars=Math.ceil(sock/2.4);
+  $('#qOut').textContent=A?`Boden: ${need.toFixed(1)} m² inkl. ${qPat} % Verschnitt\n→ ${packs} Pakete à ${P} m² (${(packs*P).toFixed(1)} m²)\n\nSockelleisten: ${sock.toFixed(1)} m (abzüglich Türen, +5 %)\n→ ${bars} Leisten à 2.40 m`:'Bitte Fläche eingeben.';
+  return {A,need,packs,P,sock,bars};
+}
+$('#btnQty').onclick=()=>{const w=parseFloat($('#w').value)||4,d=parseFloat($('#d').value)||4;
+  $('#qArea').value=(w*d).toFixed(1);$('#qPer').value=(2*(w+d)).toFixed(1);calcQty();$('#mMore').classList.remove('on');openModal('#mQty')};
+['qArea','qPack','qPer','qDoors'].forEach(id=>$('#'+id).addEventListener('input',calcQty));
+document.querySelectorAll('#qPat button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#qPat button').forEach(x=>x.classList.remove('on'));b.classList.add('on');qPat=+b.dataset.v;calcQty()});
+$('#qOffer').onclick=()=>{const q=calcQty();$('#mQty').classList.remove('on');const it=currentItem();openRequest('offer',it);
+  const f=$('#reqForm');f.area.value=q.A.toFixed(1);if(f.msg&&!f.msg.value)f.msg.value=`Bedarf ca. ${q.need.toFixed(1)} m² (${q.packs} Pakete), Sockelleisten ca. ${q.sock.toFixed(1)} m.`};
+
+/* ============ Vergleich ============ */
+let cmpSel=[];
+function renderCmp(){
+  const list=getSaved(),pick=$('#cmpPick'),grid=$('#cmpGrid');pick.innerHTML='';grid.innerHTML='';
+  list.forEach(it=>{const p=prodById(it.product);const b=document.createElement('button');b.className='chip'+(cmpSel.includes(it.id)?' on':'');b.textContent=p.name;
+    b.onclick=()=>{cmpSel=cmpSel.includes(it.id)?cmpSel.filter(x=>x!==it.id):[...cmpSel,it.id].slice(-3);renderCmp()};pick.appendChild(b)});
+  grid.style.gridTemplateColumns=`repeat(${Math.max(1,cmpSel.length)},1fr)`;
+  cmpSel.map(id=>list.find(x=>x.id===id)).filter(Boolean).forEach(it=>{const p=prodById(it.product);const d=document.createElement('div');
+    d.innerHTML=`<img alt="" src="${it.thumb}" style="width:100%;border-radius:12px;aspect-ratio:3/4;object-fit:cover"><b style="display:block;font-size:13px;margin-top:6px">${p.name}</b><small style="color:var(--muted)">${p.line}${p.nr?' · '+p.nr:''}</small>`;
+    d.querySelector('img').onclick=()=>{$('#mCmp').classList.remove('on');loadSaved(it)};grid.appendChild(d)});
+}
+$('#btnCmp').onclick=()=>{const l=getSaved();cmpSel=l.slice(0,Math.min(3,l.length)).map(x=>x.id);renderCmp();$('#mSaved').classList.remove('on');openModal('#mCmp')};
 
 /* ============ Teilen ============ */
 function openShare(src,p,it){
