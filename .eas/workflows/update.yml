@@ -1,0 +1,10 @@
+name: OTA production
+on:
+  push:
+    branches: ['ota']
+jobs:
+  publish_update:
+    name: Publish compatible updates to production
+    type: update
+    params:
+      channel: production
