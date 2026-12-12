@@ -205,6 +205,12 @@ input[type=range]{width:100%;accent-color:var(--accent-2)}
   <div class="field"><label class="lab"><span>Dielengrösse</span><span id="scv">100 %</span></label><input type="range" id="sc" min="40" max="200" value="100"></div>
   <div class="field"><label class="lab" style="align-items:center;cursor:pointer"><span>Boden automatisch erkennen<br><small style="font-weight:400;color:var(--muted)">Möbel und Teppiche bleiben sichtbar</small></span><input type="checkbox" id="autoDet" checked style="width:22px;height:22px;accent-color:var(--accent-2)"></label></div>
   <button class="btn sec" id="btnQty" type="button" style="width:100%;margin-bottom:10px">📐 Menge &amp; Sockelleisten berechnen</button>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+    <button class="btn sec" id="btnRoom" type="button">📏 Raum vermessen</button>
+    <button class="btn sec" id="btnBA" type="button">🖼️ Vorher/Nachher</button>
+    <button class="btn sec" id="btnTypes" type="button">⚖️ Parkett, Laminat, Vinyl</button>
+    <button class="btn sec" id="btnCare" type="button">🧴 Pflege</button>
+  </div>
   <p class="note">Tipp: Mit «⌖ Fläche» passt du die Perspektive an – die vier Punkte auf Ecken bzw. Fugenlinien des Bodens ziehen.</p>
   <div class="acts"><button class="btn pri" data-close>Fertig</button></div>
 </div></div>
@@ -269,6 +275,40 @@ input[type=range]{width:100%;accent-color:var(--accent-2)}
   <p class="note" style="margin-top:-6px">Tippe bis zu 3 gemerkte Böden an.</p>
   <div id="cmpPick" class="chips" style="flex-wrap:wrap;padding:0 0 10px"></div>
   <div id="cmpGrid" style="display:grid;gap:10px"></div>
+  <div class="acts"><button class="btn pri" data-close>Schliessen</button></div>
+</div></div>
+
+<div class="modal" id="mRoom"><div class="panel">
+  <div class="grab"></div><h3>Raum vermessen</h3>
+  <p class="note" style="margin-top:-6px">Miss mit Massband oder Laser. Bei L-förmigen Räumen teilst du den Raum in Rechtecke auf.</p>
+  <div id="roomParts"></div>
+  <div class="acts" style="margin-top:0"><button class="btn sec" id="roomAdd" type="button">+ Rechteck</button><button class="btn sec" id="roomSub" type="button">− Abzug (z. B. Kamin)</button></div>
+  <div class="dims"><div><label>Umfang (m, optional)</label><input class="inp" type="number" id="roomPer" step="0.1" min="0"></div><div><label>Türen</label><input class="inp" type="number" id="roomDoors" step="1" min="0" value="1"></div></div>
+  <div class="summary" id="roomOut"></div>
+  <p class="note">Die Grösse aus dem Foto ist eine Schätzung (Kamerageometrie). Für die Bestellung zählen die gemessenen Werte.</p>
+  <div class="acts"><button class="btn sec" data-close>Schliessen</button><button class="btn pri" id="roomUse">Für Menge übernehmen</button></div>
+</div></div>
+
+<div class="modal" id="mTypes"><div class="panel">
+  <div class="grab"></div><h3>Parkett, Laminat oder Vinyl?</h3>
+  <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">
+    <tr style="text-align:left"><th></th><th>Parkett</th><th>Laminat</th><th>Vinyl</th></tr>
+    <tr><td><b>Material</b></td><td>Echtholz</td><td>Holzfaserplatte mit Foto-Dekor</td><td>Kunststoff (PVC) oder Stein-Kunststoff</td></tr>
+    <tr><td><b>Lebensdauer</b></td><td>Sehr lang, mehrmals abschleifbar</td><td>Mittel, nicht abschleifbar</td><td>Mittel, nicht abschleifbar</td></tr>
+    <tr><td><b>Gefühl</b></td><td>Warm, natürlich</td><td>Härter, Trittschall hörbar</td><td>Weich, leise</td></tr>
+    <tr><td><b>Feuchtigkeit</b></td><td>Empfindlich – Wasser rasch aufwischen</td><td>Empfindlich an Fugen</td><td>Sehr gut, auch Bad und Küche</td></tr>
+    <tr><td><b>Kratzer</b></td><td>Möglich, aber reparierbar</td><td>Robust, aber nicht reparierbar</td><td>Robust, Druckstellen möglich</td></tr>
+    <tr><td><b>Bodenheizung</b></td><td>Ja (dünnere Aufbauten bevorzugt)</td><td>Ja</td><td>Ja</td></tr>
+    <tr><td><b>Wert der Wohnung</b></td><td>Steigert den Wert</td><td>Neutral</td><td>Neutral</td></tr>
+    <tr><td><b>Preis</b></td><td>$$–$$$</td><td>$</td><td>$–$$</td></tr>
+  </table></div>
+  <p class="note">Naki GmbH verlegt vor allem Parkett – wir beraten dich gerne auch zu Alternativen.</p>
+  <div class="acts"><button class="btn pri" data-close>Schliessen</button></div>
+</div></div>
+
+<div class="modal" id="mCare"><div class="panel">
+  <div class="grab"></div><h3 id="careTitle">Pflege</h3>
+  <div class="summary" id="careText" style="white-space:pre-line"></div>
   <div class="acts"><button class="btn pri" data-close>Schliessen</button></div>
 </div></div>
 
@@ -1037,6 +1077,62 @@ function renderCmp(){
     d.querySelector('img').onclick=()=>{$('#mCmp').classList.remove('on');loadSaved(it)};grid.appendChild(d)});
 }
 $('#btnCmp').onclick=()=>{const l=getSaved();cmpSel=l.slice(0,Math.min(3,l.length)).map(x=>x.id);renderCmp();$('#mSaved').classList.remove('on');openModal('#mCmp')};
+
+/* ============ Raum vermessen ============ */
+let roomParts=[{l:4,b:4,sub:false}];
+function roomCalc(){
+  let A=0;roomParts.forEach(r=>{const a=(+r.l||0)*(+r.b||0);A+=r.sub?-a:a});
+  const add=roomParts.filter(r=>!r.sub);const per=parseFloat($('#roomPer').value)||(add.length===1&&roomParts.length===1?2*((+add[0].l||0)+(+add[0].b||0)):0);
+  $('#roomOut').textContent=`Fläche: ${Math.max(0,A).toFixed(2)} m²`+(per?`\nUmfang: ${per.toFixed(1)} m`:'\nUmfang bei mehreren Rechtecken bitte messen');
+  return {A:Math.max(0,A),per};
+}
+function roomDraw(){
+  const el=$('#roomParts');el.innerHTML='';
+  roomParts.forEach((r,i)=>{const d=document.createElement('div');d.className='dims';d.style.alignItems='end';
+    d.innerHTML=`<div><label>${r.sub?'Abzug':'Rechteck '+(i+1)} Länge (m)</label><input class="inp" type="number" step="0.01" min="0" value="${r.l}"></div><div><label>Breite (m)</label><input class="inp" type="number" step="0.01" min="0" value="${r.b}"></div>`;
+    const [a,b]=d.querySelectorAll('input');a.oninput=()=>{r.l=a.value;roomCalc()};b.oninput=()=>{r.b=b.value;roomCalc()};
+    if(i>0){const x=document.createElement('button');x.className='mini del';x.type='button';x.textContent='✕';x.style.marginBottom='12px';x.onclick=()=>{roomParts.splice(i,1);roomDraw()};d.appendChild(x)}
+    el.appendChild(d)});
+  roomCalc();
+}
+$('#btnRoom').onclick=()=>{const w=parseFloat($('#w').value)||4,d=parseFloat($('#d').value)||4;if(roomParts.length===1&&!roomParts[0].sub){roomParts[0].l=w;roomParts[0].b=d}roomDraw();$('#mMore').classList.remove('on');openModal('#mRoom')};
+$('#roomAdd').onclick=()=>{roomParts.push({l:2,b:1.5,sub:false});roomDraw()};
+$('#roomSub').onclick=()=>{roomParts.push({l:0.6,b:0.4,sub:true});roomDraw()};
+$('#roomPer').oninput=roomCalc;
+$('#roomUse').onclick=()=>{const r=roomCalc();$('#mRoom').classList.remove('on');$('#qArea').value=r.A.toFixed(1);if(r.per)$('#qPer').value=r.per.toFixed(1);$('#qDoors').value=$('#roomDoors').value||1;calcQty();openModal('#mQty')};
+
+/* ============ Vorher / Nachher ============ */
+$('#btnBA').onclick=()=>{
+  const after=snapshot(800);const src=state.photo;if(!src||!after){toast('Zuerst einen Raum öffnen');return}
+  const h=after.height,w=after.width,c=document.createElement('canvas');c.width=w*2+12;c.height=h+56;const x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0,w,h);x.drawImage(after,w+12,0,w,h);
+  x.fillStyle='#2b2320';x.font='600 26px system-ui,Arial';x.fillText('Vorher',16,h+38);x.fillText('Nachher · '+state.product.name,w+28,h+38);
+  $('#mMore').classList.remove('on');openShare(c.toDataURL('image/jpeg',.85),state.product,null);
+};
+
+/* ============ Typen & Pflege ============ */
+$('#btnTypes').onclick=()=>{$('#mMore').classList.remove('on');openModal('#mTypes')};
+function careFor(p){
+  const l=(p.line||'').toLowerCase();
+  if(l.includes('versiegelt')||l.includes('lack'))return `Versiegeltes Parkett (${p.name})
+
+• Täglich: trocken wischen oder saugen (Parkettdüse).
+• Wöchentlich: nebelfeucht wischen – das Tuch gut auswringen, kein stehendes Wasser.
+• Reiniger: pH-neutraler Parkettreiniger für versiegelte Böden, keine Scheuermittel, kein Dampfreiniger.
+• Filzgleiter unter Stühle und Möbel, Schmutzschleuse/Teppich beim Eingang.
+• Raumklima: 40–60 % Luftfeuchtigkeit, 18–22 °C – im Winter Luftbefeuchter.
+• Je nach Abnutzung alle paar Jahre neu versiegeln lassen – fragen Sie uns.`;
+  return `Geöltes Parkett (${p.name})
+
+• Täglich: trocken wischen oder saugen.
+• Wöchentlich: nebelfeucht mit Holzbodenseife reinigen (nährt das Holz).
+• Flecken sofort aufnehmen – Wasser, Wein und Fett dringen in geöltes Holz ein.
+• Nachölen: in Wohnräumen etwa 1× pro Jahr, in stark begangenen Bereichen öfter. Matte, trockene Stellen sind ein Zeichen dafür.
+• Filzgleiter unter Möbel, keine Gummirollen ohne Schutzmatte.
+• Raumklima: 40–60 % Luftfeuchtigkeit, 18–22 °C – kleine Fugen im Winter sind normal.
+• Kratzer können bei geöltem Parkett oft lokal ausgebessert werden – Naki GmbH hilft gerne.`;
+}
+$('#btnCare').onclick=()=>{const p=state.product;$('#careTitle').textContent='Pflege: '+p.name;$('#careText').textContent=careFor(p);$('#mMore').classList.remove('on');openModal('#mCare')};
 
 /* ============ Teilen ============ */
 function openShare(src,p,it){
